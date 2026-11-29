@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { Download, Filter, Plus, Search } from 'lucide-react';
+import { isApiConfigured } from '../services/api';
+
+const descriptions: Record<string, string> = {
+  farmers: 'Register, manage, and review farmer accounts and livestock ownership.',
+  goats: 'Maintain livestock records, health history, and veterinary interventions.',
+  'disease-detection': 'Review AI predictions separately from veterinary confirmation.',
+  'ai-models': 'Deploy, monitor, and roll back disease prediction model versions.',
+  veterinarians: 'Manage officers, assignments, and case investigations.',
+  'knowledge-base': 'Publish multilingual disease symptoms, prevention, and treatment guidance.',
+  'educational-content': 'Create, schedule, and manage livestock health content.',
+  communications: 'Monitor USSD and SMS activity, templates, and delivery status.',
+  notifications: 'Manage alerts, announcements, and notification delivery.',
+  reports: 'Filter and export farmer, livestock, disease, and service reports.',
+  users: 'Configure system roles and role-based permissions.',
+  'audit-logs': 'Review protected records of administrative activity.',
+  settings: 'Configure application services and operational preferences.',
+};
+
+export function ModulePage({ module, title }: { module: string; title: string }) {
+  const [search, setSearch] = useState('');
+  const apiConfigured = isApiConfigured();
+  const actionLabel = module === 'reports' ? 'Generate report'
+    : module === 'users' ? 'Add user'
+    : module === 'communications' ? 'New template'
+    : module === 'settings' ? null
+    : module === 'audit-logs' ? null
+    : 'Add new';
+
+  return (
+    <div className="page-stack">
+      <div className="page-heading">
+        <div><h1>{title}</h1><p>{descriptions[module]}</p></div>
+        {actionLabel && <button className="primary-button"><Plus size={18} />{actionLabel}</button>}
+      </div>
+
+      <div className="panel toolbar">
+        <label className="table-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}...`} /></label>
+        <button className="secondary-button"><Filter size={16} />Filters</button>
+        {module !== 'settings' && module !== 'audit-logs' && <button className="secondary-button"><Download size={16} />Export</button>}
+      </div>
+
+      <div className="panel empty-table">
+        {apiConfigured ? (
+          <>
+            <div className="empty-icon"><DatabaseIcon /></div>
+            <h2>Waiting for backend records</h2>
+            <p>This module is connected to the configured API. Records will appear after the corresponding endpoint responds.</p>
+          </>
+        ) : (
+          <>
+            <div className="empty-icon"><WifiOffIcon /></div>
+            <h2>Backend not connected</h2>
+            <p>Set <code>VITE_API_BASE_URL</code> to enable live {title.toLowerCase()} data.</p>
+            <button className="secondary-button" onClick={() => window.location.assign('/settings')}>Review API settings</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DatabaseIcon() {
+  return <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v6c0 1.7 3.1 3 7 3s7-1.3 7-3V5"/><path d="M5 11v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>;
+}
+
+function WifiOffIcon() {
+  return <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m2 2 20 20M8.5 8.5A9.8 9.8 0 0 1 12 8c3.1 0 5.9 1.2 8 3M5 11c.8-.8 1.7-1.4 2.7-1.8M8.5 14.5A5 5 0 0 1 12 13c1.1 0 2.1.3 3 .9M12 17h.01"/></svg>;
+}
