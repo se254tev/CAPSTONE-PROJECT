@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Download, Filter, Plus, Search } from 'lucide-react';
 import { isApiConfigured } from '../services/api';
 
@@ -19,7 +18,6 @@ const descriptions: Record<string, string> = {
 };
 
 export function ModulePage({ module, title }: { module: string; title: string }) {
-  const [search, setSearch] = useState('');
   const apiConfigured = isApiConfigured();
   const actionLabel = module === 'reports' ? 'Generate report'
     : module === 'users' ? 'Add user'
@@ -32,30 +30,38 @@ export function ModulePage({ module, title }: { module: string; title: string })
     <div className="page-stack">
       <div className="page-heading">
         <div><h1>{title}</h1><p>{descriptions[module]}</p></div>
-        {actionLabel && <button className="primary-button"><Plus size={18} />{actionLabel}</button>}
+        {actionLabel && (
+          <button
+            type="button"
+            className="primary-button"
+            disabled
+            title="Unavailable: this module has no implemented API operation."
+          ><Plus size={18} />{actionLabel}</button>
+        )}
       </div>
 
       <div className="panel toolbar">
-        <label className="table-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}...`} /></label>
-        <button className="secondary-button"><Filter size={16} />Filters</button>
-        {module !== 'settings' && module !== 'audit-logs' && <button className="secondary-button"><Download size={16} />Export</button>}
-      </div>
-
-      <div className="panel empty-table">
-        {apiConfigured ? (
-          <>
-            <div className="empty-icon"><DatabaseIcon /></div>
-            <h2>Waiting for backend records</h2>
-            <p>This module is connected to the configured API. Records will appear after the corresponding endpoint responds.</p>
-          </>
-        ) : (
-          <>
-            <div className="empty-icon"><WifiOffIcon /></div>
-            <h2>Backend not connected</h2>
-            <p>Set <code>VITE_API_BASE_URL</code> to enable live {title.toLowerCase()} data.</p>
-            <button className="secondary-button" onClick={() => window.location.assign('/settings')}>Review API settings</button>
-          </>
+        <label className="table-search">
+          <Search size={17} />
+          <input disabled placeholder={`Search ${title.toLowerCase()} (unavailable)`} aria-label={`Search ${title.toLowerCase()} (unavailable)`} />
+        </label>
+        <button type="button" className="secondary-button" disabled title="Unavailable until this module has a data endpoint."><Filter size={16} />Filters</button>
+        {module !== 'settings' && module !== 'audit-logs' && (
+          <button type="button" className="secondary-button" disabled title="Unavailable until this module has an export endpoint."><Download size={16} />Export</button>
         )}
+      </div>
+      <p className="module-status" role="status">
+        Search, filtering, and module actions are unavailable until this module is connected to implemented API endpoints.
+      </p>
+
+      <div className="panel empty-table" role="status">
+        <div className="empty-icon">{apiConfigured ? <DatabaseIcon /> : <WifiOffIcon />}</div>
+        <h2>{apiConfigured ? 'Module API integration unavailable' : 'Backend not configured'}</h2>
+        <p>
+          {apiConfigured
+            ? 'An API base URL is configured, but this module does not yet request or display backend records.'
+            : <>Set <code>VITE_API_BASE_URL</code> to configure the API. This module also needs its backend endpoints implemented.</>}
+        </p>
       </div>
     </div>
   );

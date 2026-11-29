@@ -1,14 +1,15 @@
-import { useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity, Bell, ChevronDown, ChevronLeft, ClipboardCheck, Database,
-  FileBarChart, GraduationCap, HeartPulse, LayoutDashboard, Menu,
-  MessageSquareText, Search, Settings, ShieldCheck, Stethoscope,
-  Tractor, UserRound, Users, Wifi, X,
+  Activity, Bell, ChevronLeft, ClipboardCheck, Database, FileBarChart,
+  GraduationCap, HeartPulse, LayoutDashboard, LogOut, Menu,
+  MessageSquareText, Settings, ShieldCheck, Stethoscope, Tractor,
+  Users, X,
 } from 'lucide-react';
 import { Overview } from './pages/Overview';
 import { ModulePage } from './pages/ModulePage';
 import { Login } from './pages/Login';
+import { api, isApiConfigured } from './services/api';
 
 const navItems = [
   { label: 'Overview', path: '/', icon: LayoutDashboard },
@@ -31,9 +32,15 @@ function Shell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
   const current = navItems.find((item) =>
     item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path),
   );
+
+  function signOut() {
+    localStorage.removeItem('mifugocare_access_token');
+    navigate('/login', { replace: true });
+  }
 
   return (
     <div className={`app-shell ${collapsed ? 'collapsed' : ''}`}>
@@ -44,7 +51,7 @@ function Shell() {
             <strong>MifugoCare</strong>
             <span>Admin Console</span>
           </div>
-          <button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X /></button>
+          <button type="button" className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X /></button>
         </div>
         <nav className="nav-list" aria-label="Main navigation">
           {navItems.map(({ label, path, icon: Icon }) => (
@@ -61,9 +68,15 @@ function Shell() {
             </NavLink>
           ))}
         </nav>
-        <button className="collapse-button" onClick={() => setCollapsed((value) => !value)}>
+        <button
+          type="button"
+          className="collapse-button"
+          onClick={() => setCollapsed((value) => !value)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+        >
           <ChevronLeft size={18} />
-          <span>Collapse</span>
+          <span>{collapsed ? 'Expand' : 'Collapse'}</span>
         </button>
       </aside>
 
@@ -71,25 +84,21 @@ function Shell() {
 
       <div className="main-column">
         <header className="topbar">
-          <button className="icon-button menu-button" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu /></button>
+          <button
+            type="button"
+            className="icon-button menu-button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={mobileOpen}
+          ><Menu /></button>
           <div className="breadcrumbs">
             <span>Administration</span>
             <b>/</b>
             <strong>{current?.label ?? 'Page'}</strong>
           </div>
           <div className="topbar-actions">
-            <label className="search-box">
-              <Search size={17} />
-              <input aria-label="Global search" placeholder="Search system..." />
-              <kbd>⌘ K</kbd>
-            </label>
-            <button className="icon-button notification-button" aria-label="Notifications">
-              <Bell size={19} /><span />
-            </button>
-            <button className="profile-button">
-              <div className="avatar">SA</div>
-              <div className="profile-copy"><strong>System Admin</strong><span>Super Administrator</span></div>
-              <ChevronDown size={16} />
+            <button type="button" className="secondary-button sign-out-button" onClick={signOut}>
+              <LogOut size={16} />Sign out
             </button>
           </div>
         </header>
@@ -118,11 +127,73 @@ function Shell() {
   );
 }
 
+function ProtectedDashboard() {
+  const [status, setStatus] = useState<'checking' | 'authenticated' | 'unauthenticated' | 'error'>('checking');
+  const [attempt, setAttempt] = useState(0);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!localStorage.getItem('mifugocare_access_token')) {
+      setStatus('unauthenticated');
+      return;
+    }
+    if (!isApiConfigured()) {
+      setStatus('error');
+      return;
+    }
+
+    let active = true;
+    setStatus('checking');
+    api.get('/auth/me')
+      .then(() => {
+        if (active) setStatus('authenticated');
+      })
+      .catch(() => {
+        if (active) setStatus('error');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  if (status === 'unauthenticated') return <Navigate to="/login" replace />;
+  if (status === 'checking') {
+    return <main className="auth-status" role="status">Verifying administrator session...</main>;
+  }
+  if (status === 'error') {
+    return (
+      <main className="auth-status">
+        <section>
+          <h1>Unable to verify administrator session</h1>
+          <p>Check the API connection and the <code>GET /auth/me</code> endpoint, then try again.</p>
+          <button type="button" className="secondary-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              localStorage.removeItem('mifugocare_access_token');
+              navigate('/login', { replace: true });
+            }}
+          >Return to sign in</button>
+        </section>
+      </main>
+    );
+  }
+  return <Shell />;
+}
+
+function LoginRoute() {
+  return localStorage.getItem('mifugocare_access_token')
+    ? <Navigate to="/" replace />
+    : <Login />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="*" element={<Shell />} />
+      <Route path="/login" element={<LoginRoute />} />
+      <Route path="*" element={<ProtectedDashboard />} />
     </Routes>
   );
 }

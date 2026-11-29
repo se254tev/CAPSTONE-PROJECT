@@ -15,29 +15,51 @@ export function Login() {
     }
     try {
       const response = await api.post('/auth/login', values);
-      localStorage.setItem('mifugocare_access_token', response.data.accessToken);
+      const accessToken: unknown = response.data?.accessToken;
+      if (typeof accessToken !== 'string' || accessToken.trim() === '') {
+        setError('root', { message: 'The sign-in service returned an invalid response.' });
+        return;
+      }
+      localStorage.setItem('mifugocare_access_token', accessToken);
       navigate('/');
-    } catch (error) {
+    } catch {
       setError('root', { message: 'Unable to sign in. Check your credentials or backend status.' });
     }
   }
 
   return (
     <div className="login-page">
-      <form className="login-card" onSubmit={handleSubmit(onSubmit)}>
+      <form className="login-card" onSubmit={handleSubmit(onSubmit)} noValidate>
         <div className="login-brand">M</div>
         <h1>Welcome back</h1>
         <p>Sign in to MifugoCare Administration</p>
-        <label>Email address
-          <input type="email" {...register('email', { required: 'Email is required' })} />
-          {errors.email && <small>{errors.email.message}</small>}
+        <label htmlFor="email">Email address
+          <input
+            id="email"
+            type="email"
+            autoComplete="username"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? 'email-error' : undefined}
+            {...register('email', {
+              required: 'Email is required',
+              pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Enter a valid email address' },
+            })}
+          />
+          {errors.email && <small id="email-error">{errors.email.message}</small>}
         </label>
-        <label>Password
-          <input type="password" {...register('password', { required: 'Password is required' })} />
-          {errors.password && <small>{errors.password.message}</small>}
+        <label htmlFor="password">Password
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            aria-invalid={Boolean(errors.password)}
+            aria-describedby={errors.password ? 'password-error' : undefined}
+            {...register('password', { required: 'Password is required' })}
+          />
+          {errors.password && <small id="password-error">{errors.password.message}</small>}
         </label>
-        {errors.root && <div className="form-error">{errors.root.message}</div>}
-        <button className="primary-button" disabled={isSubmitting}>
+        {errors.root && <div className="form-error" role="alert">{errors.root.message}</div>}
+        <button type="submit" className="primary-button" disabled={isSubmitting}>
           {isSubmitting ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
